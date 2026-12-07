@@ -1,6 +1,6 @@
 // Permite instalar el tablero en el teléfono. Solo guarda la "cáscara" (páginas, estilos, íconos)
 // para abrir rápido; los datos SIEMPRE se piden al servidor y nunca se guardan en el teléfono.
-const VERSION = 'emetra-v4';
+const VERSION = 'emetra-v5';
 const CASCARA = ['./', 'index.html', 'css/estilos.css', 'js/app.js', 'js/api.js', 'js/ui.js', 'js/graficas.js', 'img/emetra-logo-blanco.svg', 'img/icono-192.png', 'manifest.json'];
 
 self.addEventListener('install', (e) => {
