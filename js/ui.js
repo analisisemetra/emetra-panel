@@ -173,10 +173,23 @@ export function enlazarLista(raiz, items, fn) {
   });
 }
 
+// A quién va dirigido un comentario y sus etiquetas (análisis versión 3)
+export const NOMBRE_DIRIGIDO = { emetra: 'EMETRA', pmt: 'PMT', hector_flores: 'Héctor Flores', municipalidad: 'Municipalidad', gobierno: 'Gobierno central',
+  pnc: 'PNC', otra_entidad: 'Otras entidades', ciudadanos: 'Otros conductores y vecinos', ninguno: 'A nadie en particular' };
+export const ORDEN_DIRIGIDOS = Object.keys(NOMBRE_DIRIGIDO);
+export const NOMBRE_ETIQUETA = { sugerencia: 'Sugerencia', denuncia: 'Denuncia', alerta: 'Alerta o riesgo', consulta: 'Consulta', trafico_sin_censura: 'Tráfico sin censura' };
+const TONO_ETIQUETA = { alerta: 'neg', denuncia: 'ambar', sugerencia: 'pos' };
+export function chipDirigido(d) { return d && NOMBRE_DIRIGIDO[d] ? `<span class="chip" title="A quién va dirigido">→ ${esc(NOMBRE_DIRIGIDO[d])}</span>` : ''; }
+export function chipsEtiquetas(lista) {
+  return (lista || []).filter(e => NOMBRE_ETIQUETA[e]).map(e => `<span class="chip ${TONO_ETIQUETA[e] || ''}">${esc(NOMBRE_ETIQUETA[e])}</span>`).join('');
+}
+
 export function comentarioHTML(c, { mostrarPost = false } = {}) {
   return `<div class="comentario">
     <div class="meta">${chipSent(c.sentimiento)}${c.red ? `<span>${esc(c.red)}</span>` : ''}${c.autor ? `<span>· ${esc(c.autor)}</span>` : ''}
       <span>· ${fecha(c.fecha, true)}</span>${c.zona ? `<span class="chip">${esc(c.zona)}</span>` : ''}${c.colonia ? `<span class="chip">${esc(c.colonia)}</span>` : ''}
+      ${c.municipio ? `<span class="chip" title="Fuera de la jurisdicción de la PMT">Fuera de la capital: ${esc(c.municipio)}</span>` : ''}
+      ${chipDirigido(c.dirigido)}${chipsEtiquetas(c.etiquetas)}
       ${c.oculto ? '<span class="chip ambar">Oculto en la red</span>' : ''}
       ${c.permalink ? `<a class="a-derecha" href="${esc(c.permalink)}" target="_blank" rel="noopener">Ver ↗</a>` : ''}</div>
     <div class="txt">${esc(c.texto)}</div>
