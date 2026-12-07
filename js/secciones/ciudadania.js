@@ -27,6 +27,9 @@ export async function montar(cont, ctx) {
       acciones: pestanas([['3', '3 horas'], ['6', '6 horas'], ['24', '24 horas']], '6', 'pAhora'),
       ayuda: 'Cuenta las quejas de las últimas horas por tipo y las compara con lo normal: el promedio de esa misma franja horaria en los 14 días anteriores. <b>Más de lo normal</b>: al menos 5 quejas y 3 veces lo normal. <b>Subiendo</b>: al menos 3 y una vez y media lo normal. <b>Nuevo</b>: casi no aparecía antes. Facebook e Instagram llegan cada 15 minutos; TikTok y X solo cuando se sube su Excel. No depende del periodo elegido arriba.',
       cuerpo: '<div id="ahora"><div class="esqueleto corto"></div><div class="esqueleto"></div></div>' })}
+    ${tarjeta({ clase: 'c12', titulo: '¿A quién va dirigido?', nota: 'Sentimiento por separado de EMETRA, la PMT y Héctor Flores · toca una fila para ver los comentarios',
+      ayuda: 'La IA lee cada comentario junto con su publicación y decide a quién va dirigido. Así lo que es de la PNC, del gobierno central (por ejemplo, el paso a desnivel de la Roosevelt), de la Municipalidad o de otros conductores no se le carga a EMETRA ni a la PMT. Solo cuenta los comentarios con el análisis nuevo; se completa al volver a analizar los anteriores (Datos).',
+      cuerpo: `<div id="dirigidos">${dirigidosHTML(c.porDirigido)}</div>` })}
     ${tarjeta({ clase: 'c6', titulo: '¿Molestos con EMETRA o con el problema?', nota: 'Entre los comentarios negativos',
       ayuda: 'No toda queja es contra EMETRA. La IA separa a quien culpa a la institución ("la PMT no hace nada") de quien se queja del problema en sí ("qué tráfico hoy"). El sarcasmo ("gracias EMETRA por el tráfico") se cuenta como queja aunque suene a elogio.',
       cuerpo: molestiaHTML(c.molestia) })}
@@ -62,6 +65,7 @@ export async function montar(cont, ctx) {
   doloresAhora(cont.querySelector('#tAhora'));
 
   enlazarLista(cont.querySelector('#culpables'), c.culpables, (x) => verComentarios(`Culpan a: ${x.senalado}`, { culpable: x.senalado, sentimiento: 'negativo', dias: ctx.dias }));
+  cont.querySelectorAll('#dirigidos [data-dirigido]').forEach(f => f.onclick = () => verComentarios(`Dirigido a: ${f.dataset.nombre}`, { dirigido: f.dataset.dirigido, dias: ctx.dias }));
   enlazarLista(cont.querySelector('#dolores'), e?.dolores?.categorias || [], (x) => verComentarios(x.dolor, { categoria: x.dolor, dias: ctx.dias }));
 
   if (l?.serie?.length) {
@@ -135,6 +139,21 @@ function narrativasHTML(n) {
       <div style="display:flex;align-items:end;justify-content:space-between;gap:8px"><div><span style="font-size:24px;font-weight:800">${num(x.total)}</span> <span class="nota">quejas (8 semanas)</span></div>${chispa((x.serie || []).map(s => s.n), COLOR.ambar, 110, 30)}</div>
     </div>`;
   }).join('')}</div>`;
+}
+
+// Una fila por destinatario: cuántos comentarios y su reparto positivo / neutro / negativo
+function dirigidosHTML(lista) {
+  const conDatos = (lista || []).filter(d => d.total > 0);
+  if (!conDatos.length) return vacio('Todavía no hay comentarios con el análisis nuevo. Aparecen cuando se analicen (o se vuelvan a analizar) con la versión nueva.');
+  return conDatos.map(d => {
+    const neu = Math.max(0, 100 - (d.pctPositivo || 0) - (d.pctNegativo || 0));
+    return `<div class="dirigido-fila" data-dirigido="${esc(d.clave)}" data-nombre="${esc(d.nombre)}" role="button" tabindex="0">
+      <div><b>${esc(d.nombre)}</b><div class="nota">${num(d.total)} comentarios${d.fueraCapital ? ` · ${num(d.fueraCapital)} fuera de la capital` : ''}</div></div>
+      <div class="barra-sent" title="Positivo ${d.pctPositivo}% · Neutro ${neu}% · Negativo ${d.pctNegativo}%">
+        <span style="width:${d.pctPositivo || 0}%;background:${COLOR.positivo}"></span><span style="width:${neu}%;background:${COLOR.neutro}"></span><span style="width:${d.pctNegativo || 0}%;background:${COLOR.negativo}"></span></div>
+      <div class="nota" style="text-align:right;white-space:nowrap"><span class="t-pos">${d.pctPositivo || 0}%</span> · <span class="t-neg">${d.pctNegativo || 0}%</span>${d.aceptacion != null ? `<div>Aceptación ${d.aceptacion}%</div>` : ''}</div>
+    </div>`;
+  }).join('');
 }
 
 export async function verComentarios(titulo, filtros) {

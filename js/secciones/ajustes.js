@@ -185,8 +185,15 @@ async function vMeta(el, ctx) {
           </div></div>`; }).join('')}</div>
         ${m.paginas.some(p => p.conectada) ? '<button class="btn chico" id="btnSync" style="margin-top:14px">Sincronizar ahora</button>' : ''}` })}
     ${trabajos.length ? tarjeta({ clase: 'c12', titulo: 'Importaciones y análisis en lote', cuerpo: `<div class="tabla-caja"><table class="tabla"><thead><tr><th>Inicio</th><th>Página</th><th>Desde</th><th>Estado</th><th class="n">Publicaciones</th><th class="n">Comentarios</th><th class="n">Analizados</th><th class="n">Gastado</th></tr></thead><tbody>
-      ${trabajos.map(t => { const d = t.datos || {}; return `<tr><td class="nota">${fecha(t.creado_en, true)}</td><td>${esc(t.tipo === 'analisis_lote' ? (d.nombre || 'Análisis en lote') : (d.pagina || ''))}</td><td>${esc(d.desde || '')}</td><td>${esc(t.estado)}${d.fase ? ` · ${esc(d.fase)}` : ''}${t.error ? `<div class="t-neg">${esc(t.error)}</div>` : ''}</td>
-        <td class="n">${num(d.posts || 0)}</td><td class="n">${num(d.comentarios || 0)}</td><td class="n">${num(d.analizados || 0)}</td><td class="n">$${(d.gastado || 0).toFixed(2)} / $${d.presupuesto || 0}</td></tr>`; }).join('')}</tbody></table></div>` }) : ''}
+      ${trabajos.map(t => { const d = t.datos || {}; const v = t.vista || { posts: d.posts, comentarios: d.comentarios, analizados: d.analizados ?? d.aplicados, gastado: d.gastado, presupuesto: d.presupuesto };
+        const notas = [
+          v.analisisEstado && v.analisisEstado !== 'terminado' ? `Análisis: ${esc(v.analisisEstado)}${v.porAnalizar ? ` (faltan ${num(v.porAnalizar)})` : ''}` : '',
+          v.saltadas ? `${num(v.saltadas)} publicaciones saltadas (Meta no las deja leer)` : '',
+          v.quedanFuera ? `${num(v.quedanFuera)} no entraron en el presupuesto: se analizan poco a poco dentro del tope mensual` : '',
+        ].filter(Boolean).map(x => `<div class="nota">${x}</div>`).join('');
+        return `<tr><td class="nota">${fecha(t.creado_en, true)}</td><td>${esc(t.tipo === 'analisis_lote' ? (d.nombre || 'Análisis en lote') : (d.pagina || ''))}</td><td>${esc(d.desde || '')}</td><td>${esc(t.estado)}${d.fase ? ` · ${esc(d.fase)}` : ''}${t.error ? `<div class="t-neg">${esc(t.error)}</div>` : ''}${notas}</td>
+        <td class="n">${v.posts == null ? '—' : num(v.posts)}</td><td class="n">${num(v.comentarios || 0)}</td><td class="n">${num(v.analizados || 0)}</td><td class="n">$${(v.gastado || 0).toFixed(2)} / $${v.presupuesto || 0}</td></tr>`; }).join('')}</tbody></table></div>
+        <div class="nota sep">«Analizados» y «Gastado» de una importación son los de su análisis con IA, que corre aparte (en lote, con descuento) y puede tardar de minutos a horas.</div>` }) : ''}
   </div>`;
 
   el.querySelector('#btnCopiar').onclick = () => { navigator.clipboard?.writeText(m.redirectUri).then(() => aviso('Copiado.')).catch(() => el.querySelector('#uri').select()); };

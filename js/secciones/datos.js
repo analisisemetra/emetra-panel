@@ -1,6 +1,6 @@
 // ─── Datos (solo administradores): cargar Excel, revisar la IA, descargar, respaldar ───
 import { api, descargar } from '../api.js';
-import { esc, num, fecha, haceCuanto, tarjeta, vacio, aviso, ventana, chipSent, escalonar, animarBarras, animarNumeros, kpi, kpis, COLOR } from '../ui.js';
+import { esc, num, fecha, haceCuanto, tarjeta, vacio, aviso, ventana, chipSent, chipsEtiquetas, escalonar, animarBarras, animarNumeros, kpi, kpis, COLOR, NOMBRE_DIRIGIDO, ORDEN_DIRIGIDOS } from '../ui.js';
 
 const EXPORTES = [['comentarios', 'Comentarios'], ['denuncias', 'Denuncias'], ['zonas', 'Zonas'], ['colonias', 'Colonias'], ['amenazas', 'Amenazas'], ['medios', 'Noticias'], ['chapas', 'Chapas'], ['bitacora', 'Bitácora']];
 
@@ -199,21 +199,43 @@ async function revisarMuestra(ctx) {
   try {
     const lista = await api('/api/calidad-ia/muestra');
     if (!lista.length) { v.cuerpo.innerHTML = vacio('No hay comentarios analizados por IA pendientes de revisar.'); return; }
-    let hechos = 0, iguales = 0;
-    v.cuerpo.innerHTML = `<div class="guia">Lee cada comentario y elige el sentimiento correcto. La etiqueta actual es la que puso la IA. <span id="progreso"></span></div>
+    const estado = new Map();   // id → { coincidio } de la última respuesta guardada
+    const progreso = () => {
+      const r = [...estado.values()];
+      v.cuerpo.querySelector('#progreso').innerHTML = `<b>${r.length} de ${lista.length}</b> revisados · la IA acertó el sentimiento en ${r.filter(x => x.coincidio).length}.`;
+    };
+    const publicacion = (c) => c.post_texto ? `<details class="sep"><summary class="nota" style="cursor:pointer">Ver la publicación donde se escribió${c.post_fecha ? ` (${fecha(c.post_fecha)})` : ''}</summary>
+        <div class="txt" style="opacity:.85;margin-top:6px">${esc(String(c.post_texto).slice(0, 700))}${String(c.post_texto).length > 700 ? '…' : ''}</div>
+        ${c.post_enlace ? `<a href="${esc(c.post_enlace)}" target="_blank" rel="noopener" class="nota">Abrir en la red ↗</a>` : ''}</details>`
+      : c.permalink ? `<div class="nota sep"><a href="${esc(c.permalink)}" target="_blank" rel="noopener">Ver el comentario en la red ↗</a></div>` : '';
+    v.cuerpo.innerHTML = `<div class="guia">Lee cada comentario (y su publicación, si hace falta) y elige el sentimiento correcto y a quién va dirigido. Lo marcado es lo que puso la IA. Puedes cambiar tu respuesta las veces que quieras. <span id="progreso"></span></div>
       <div class="lista-com">${lista.map(c => `<div class="comentario" data-id="${c.id}">
-        <div class="meta">${chipSent(c.sentimiento)}<span>${esc(c.red || '')}</span>${c.emocion ? `<span>· ${esc(c.emocion)}</span>` : ''}${c.tema ? `<span>· ${esc(c.tema)}</span>` : ''}</div>
+        <div class="meta">${chipSent(c.sentimiento)}<span>${esc(c.red || '')}</span>${c.emocion ? `<span>· ${esc(c.emocion)}</span>` : ''}${c.tema ? `<span>· ${esc(c.tema)}</span>` : ''}${chipsEtiquetas(c.etiquetas)}</div>
         <div class="txt">${esc(c.texto)}</div>
-        <div class="linea sep">${[['positivo', 'Positivo'], ['neutro', 'Neutro'], ['negativo', 'Negativo']].map(([k, t]) => `<button class="btn chico" data-s="${k}">${t}</button>`).join('')}</div>
+        ${publicacion(c)}
+        <div class="linea sep" style="flex-wrap:wrap;gap:6px;align-items:center"><span class="nota">Sentimiento:</span>${[['positivo', 'Positivo'], ['neutro', 'Neutro'], ['negativo', 'Negativo']].map(([k, t]) => `<button class="btn chico ${c.sentimiento === k ? 'activo-ia' : ''}" data-s="${k}">${t}</button>`).join('')}</div>
+        <div class="linea sep" style="flex-wrap:wrap;gap:6px;align-items:center"><span class="nota">Dirigido a:</span>
+          <select data-d class="chico" style="width:auto;max-width:300px">${!c.dirigido ? '<option value="">— sin dato —</option>' : ''}${ORDEN_DIRIGIDOS.map(k => `<option value="${k}" ${c.dirigido === k ? 'selected' : ''}>${esc(NOMBRE_DIRIGIDO[k])}${c.dirigido === k ? ' (IA)' : ''}</option>`).join('')}</select>
+          <span class="nota" data-guardado></span></div>
       </div>`).join('')}</div>`;
+    progreso();
+    const guardar = async (caja, cuerpo) => {
+      const id = +caja.dataset.id;
+      const r = await api('/api/calidad-ia/revisar', { metodo: 'POST', cuerpo: { id, ...cuerpo } });
+      estado.set(id, { coincidio: r.coincidio });
+      caja.querySelector('[data-guardado]').textContent = '✓ Guardado';
+      progreso();
+    };
     v.cuerpo.querySelectorAll('[data-s]').forEach(b => b.onclick = async () => {
       const caja = b.closest('[data-id]');
       try {
-        const r = await api('/api/calidad-ia/revisar', { metodo: 'POST', cuerpo: { id: +caja.dataset.id, sentimiento: b.dataset.s } });
-        hechos++; if (r.coincidio) iguales++;
-        caja.style.opacity = '.5'; caja.querySelectorAll('button').forEach(x => { x.disabled = true; if (x === b) x.classList.add('primario'); });
-        v.cuerpo.querySelector('#progreso').innerHTML = `<b>${hechos} de ${lista.length}</b> revisados · la IA acertó ${iguales}.`;
+        await guardar(caja, { sentimiento: b.dataset.s });
+        caja.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('primario', x === b));
       } catch (e) { aviso(e.message, 'error'); }
+    });
+    v.cuerpo.querySelectorAll('[data-d]').forEach(sel => sel.onchange = async () => {
+      if (!sel.value) return;
+      try { await guardar(sel.closest('[data-id]'), { dirigido: sel.value }); } catch (e) { aviso(e.message, 'error'); }
     });
   } catch (e) { v.cuerpo.innerHTML = `<div class="vacio">⚠ ${esc(e.message)}</div>`; }
 }

@@ -9,7 +9,8 @@ const CATEGORIAS = ['Motos en banqueta', 'Multas injustas / abusivas', 'Corrupci
 
 export async function montar(cont, ctx) {
   const op = await api('/api/opciones-filtro');
-  const f = { texto: ctx.parametros.texto || '', red: '', sentimiento: '', tema: '', emocion: '', zona: '', colonia: '', categoria: '', peticion: '', agente: '', orden: '', pagina: 1 };
+  const f = { texto: ctx.parametros.texto || '', red: '', sentimiento: '', tema: '', emocion: '', zona: '', colonia: '', categoria: '', peticion: '', agente: '',
+    dirigido: '', etiqueta: '', fuera: '', orden: '', pagina: 1 };
   const sel = (id, etq, opciones) => `<label class="campo">${etq}<select data-f="${id}"><option value="">Todos</option>${opciones.map(o => Array.isArray(o) ? `<option value="${esc(o[0])}">${esc(o[1])}</option>` : `<option>${esc(o)}</option>`).join('')}</select></label>`;
   cont.innerHTML = `
   <div class="rejilla">
@@ -21,6 +22,9 @@ export async function montar(cont, ctx) {
         ${sel('categoria', 'Tipo de queja', CATEGORIAS)}
         ${sel('tema', 'Tema', op.temas)}
         ${sel('emocion', 'Emoción', op.emociones)}
+        ${sel('dirigido', 'Dirigido a', (op.dirigidos || []).map(d => [d.clave, d.nombre]))}
+        ${sel('etiqueta', 'Etiqueta', (op.etiquetas || []).map(d => [d.clave, d.nombre]))}
+        ${sel('fuera', 'Lugar', [['0', 'En la capital o sin lugar'], ['1', 'Fuera de la capital (fuera de jurisdicción)']])}
         <label class="campo">Zona<input type="text" data-f="zona" placeholder="Ej.: zona 7"></label>
         <label class="campo">Colonia<input type="text" data-f="colonia" list="listaColonias" placeholder="Escribe o elige"><datalist id="listaColonias">${op.colonias.map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
         ${sel('orden', 'Ordenar', [['', 'Más recientes'], ['intensidad', 'Más intensos']]).replace('<option value="">Todos</option>', '')}
