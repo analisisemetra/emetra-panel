@@ -93,9 +93,9 @@ export async function montar(cont, ctx) {
         ${s.trabajos ? `<div><span class="chip info">${s.trabajos}</span> trabajos corriendo</div>` : ''}
       </div>` }) : '';
   const resumen = ctx.esAdmin ? tarjeta({ clase: s ? 'c7' : 'c12', id: 'tarjetaResumenIA', titulo: 'Resumen ejecutivo',
-    nota: re?.generado_en ? `Generado ${haceCuanto(re.generado_en)}${re.dias ? ` · ${re.dias} días` : ''}` : 'Lo redacta la IA con los datos; no incluye recomendaciones',
-    acciones: '<button class="btn chico primario" id="btnResumen">Generar con IA</button>',
-    ayuda: 'Un párrafo que resume el periodo para leer en un minuto. Se genera cuando lo pides (usa un poco del presupuesto de IA).',
+    nota: notaResumen(re),
+    acciones: '<button class="btn chico" id="btnResumen">Actualizar ahora</button>',
+    ayuda: 'Un párrafo que resume los últimos 7 días para leer en un minuto. Se renueva solo cada mañana; «Actualizar ahora» lo redacta de nuevo con el periodo elegido arriba.',
     cuerpo: `<div id="cuerpoResumen">${resumenHTML(re)}</div>` }) : '';
 
   cont.insertAdjacentHTML('beforeend', `<div class="rejilla">${miZona}${opinion}${quema}${donde}${medios}${proyectos}${sistema}${resumen}</div>`);
@@ -114,10 +114,18 @@ export async function montar(cont, ctx) {
     try {
       const nuevo = await api('/api/resumen-ejecutivo', { metodo: 'POST', params: { dias: ctx.dias || 30 } });
       if (nuevo.vacio) aviso(nuevo.mensaje, 'error');
-      cont.querySelector('#cuerpoResumen').innerHTML = resumenHTML(nuevo);
+      else {
+        cont.querySelector('#cuerpoResumen').innerHTML = resumenHTML(nuevo);
+        const nota = cont.querySelector('#tarjetaResumenIA .nota'); if (nota) nota.textContent = notaResumen(nuevo);
+      }
     } catch (e) { aviso(e.message, 'error'); }
-    finally { btn.disabled = false; btn.textContent = 'Generar con IA'; }
+    finally { btn.disabled = false; btn.textContent = 'Actualizar ahora'; }
   };
+}
+
+function notaResumen(re) {
+  if (!re?.generado_en) return 'Lo redacta la IA con los datos; no incluye recomendaciones';
+  return `Actualizado ${haceCuanto(re.generado_en)}${re.dias ? ` · últimos ${re.dias} días` : ''}`;
 }
 
 function resumenHTML(re) {
