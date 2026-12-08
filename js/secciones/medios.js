@@ -47,7 +47,7 @@ async function vistaNotas(el, ctx) {
     ])}</section>
 
     ${tarjeta({ clase: 'c8', id: 'tNoticias', titulo: 'Noticias', nota: 'Filtra por postura, tipo de noticia, categoría, zona, medio o palabra',
-      acciones: ctx.esAdmin ? '<button class="btn chico" id="btnRefrescar">Buscar noticias nuevas</button>' : '',
+      acciones: ctx.esAdmin ? '<span id="cajaReclasificar"></span><button class="btn chico" id="btnRefrescar">Buscar noticias nuevas</button>' : '',
       ayuda: '<b>Postura</b>: cómo trata la nota a EMETRA/PMT (a favor, en contra, neutral, o informativa propia cuando la fuente es la misma institución). <b>Noticia buena/mala</b>: si el hecho en sí es bueno o malo para la ciudad, sin importar a EMETRA (un accidente es una noticia mala aunque la nota no critique a nadie). «Cubierta por N medios» agrupa la misma historia publicada por varios medios.',
       cuerpo: `<div class="form" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:14px">
         <label class="campo">Postura<select id="fPostura"><option value="">Todas</option><option value="contra">En contra</option><option value="favor">A favor</option><option value="informativo_propio">Informativa propia</option><option value="neutral">Neutral</option></select></label>
@@ -73,10 +73,10 @@ async function vistaNotas(el, ctx) {
       el.querySelector('#filtroHistoria').innerHTML = f.historia ? `<div class="guia" style="display:flex;gap:10px;align-items:center;margin-bottom:12px">Mostrando una sola historia en todos los medios que la cubrieron.<button class="btn chico" id="quitarHistoria" style="margin-left:auto">Ver todas</button></div>` : '';
       const qh = el.querySelector('#quitarHistoria'); if (qh) qh.onclick = () => { f.historia = ''; f.pagina = 1; cargar(); };
       caja.innerHTML = r.datos.length ? `<div class="lista-com">${r.datos.map(a => `
-        <div class="comentario"><div class="meta">${chipPostura(a.sentimiento_medio)}${chipTono(a.tono)}<b style="color:var(--texto)">${esc(a.medio || a.fuente_nombre || '')}</b><span>· ${fecha(a.publicado, true)}</span>
+        <div class="comentario"><div class="meta">${!a.sentimiento_medio || a.motivo_medio === 'Sin clasificar (error IA)' ? '<span class="chip ambar">Sin clasificar</span>' : `${chipPostura(a.sentimiento_medio)}${chipTono(a.tono)}`}<b style="color:var(--texto)">${esc(a.medio || a.fuente_nombre || '')}</b><span>· ${fecha(a.publicado, true)}</span>
           ${a.tema ? `<span class="chip info">${esc(a.tema)}</span>` : ''}${a.zona ? `<span class="chip">${esc(a.zona)}</span>` : ''}${a.leida ? '' : '<span class="chip lima">Nueva</span>'}</div>
           <div class="txt"><a href="${esc(a.enlace)}" target="_blank" rel="noopener" style="color:var(--texto);font-weight:700">${esc(a.titulo)} ↗</a></div>
-          ${a.motivo_medio ? `<div class="nota">${esc(a.motivo_medio)}</div>` : ''}
+          ${a.motivo_medio && a.motivo_medio !== 'Sin clasificar (error IA)' ? `<div class="nota">${esc(a.motivo_medio)}</div>` : ''}
           ${a.medios_historia >= 2 && !f.historia ? `<div class="meta"><a href="#" data-historia="${a.historia_id}">Cubierta por ${a.medios_historia} medios · ver todas</a></div>` : ''}</div>`).join('')}</div>` : vacio('Sin noticias con este filtro.');
       el.querySelector('#pagNot').innerHTML = r.paginas > 1 ? `<button class="btn chico" ${r.pagina <= 1 ? 'disabled' : ''} data-pg="-1">← Anterior</button><span class="nota">Página ${r.pagina} de ${r.paginas} · ${num(r.total)} notas</span><button class="btn chico" ${r.pagina >= r.paginas ? 'disabled' : ''} data-pg="1">Siguiente →</button>` : '';
       el.querySelectorAll('#pagNot [data-pg]').forEach(b => b.onclick = () => { f.pagina += +b.dataset.pg; cargar(); });
@@ -100,7 +100,27 @@ async function vistaNotas(el, ctx) {
     try { const r = await api('/api/alertas/refrescar', { metodo: 'POST' }); aviso(`${num(r.nuevas || 0)} noticias nuevas.`); ctx.recargar(); }
     catch (e) { aviso(e.message, 'error'); br.disabled = false; br.textContent = 'Buscar noticias nuevas'; }
   };
+  if (ctx.esAdmin) botonReclasificar(el.querySelector('#cajaReclasificar'), ctx);
   await cargar();
+}
+
+// Solo administradores: cuántas notas no ha clasificado la IA y un botón para volver a intentarlo
+async function botonReclasificar(caja, ctx) {
+  if (!caja) return;
+  try {
+    const r = await api('/api/medios/sin-clasificar');
+    if (r.enCurso) { caja.innerHTML = '<button class="btn chico" disabled>Clasificando…</button> '; return; }
+    if (!r.total) return;
+    caja.innerHTML = `<button class="btn chico primario" id="btnReclasificar" title="${r.sinIA ? 'Falta configurar la IA en Ajustes → APIs e IA' : 'Vuelve a pedirle a la IA que clasifique las notas sin clasificar'}">Reclasificar ${num(r.total)} sin clasificar</button> `;
+    caja.querySelector('#btnReclasificar').onclick = async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true; b.textContent = 'Clasificando…';
+      try {
+        const x = await api('/api/medios/reclasificar', { metodo: 'POST' });
+        aviso(x.pendientes ? `Clasificando ${num(x.pendientes)} noticias. Tarda unos minutos; vuelve a abrir Noticias para ver el resultado.` : 'No hay noticias sin clasificar.');
+      } catch (er) { aviso(er.message, 'error'); b.disabled = false; b.textContent = `Reclasificar ${num(r.total)} sin clasificar`; }
+    };
+  } catch { /* si falla el conteo, no se muestra el botón */ }
 }
 
 // ═════════ TITULARES: qué domina por semana, mes o año ═════════
