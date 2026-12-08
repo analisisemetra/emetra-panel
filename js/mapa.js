@@ -55,14 +55,17 @@ function colorIntensidad(t) {
 }
 
 export class Mapa {
-  constructor(contenedor) { this.cont = contenedor; this.capas = []; this.info = null; }
+  // esAdmin: solo al administrador se le explica cómo arreglarlo (llave de Google en Ajustes)
+  constructor(contenedor, { esAdmin = false } = {}) { this.cont = contenedor; this.capas = []; this.info = null; this.esAdmin = esAdmin; }
 
   async iniciar() {
     try { await cargarGoogleMaps(); }
     catch (e) {
-      this.cont.innerHTML = e.message === 'SIN_LLAVE'
-        ? `<div class="mapa-aviso"><b>Falta la llave de Google Maps</b><span>Un administrador debe agregarla en Ajustes → APIs.</span></div>`
-        : `<div class="mapa-aviso">⚠ ${esc(e.message)}</div>`;
+      this.cont.innerHTML = !this.esAdmin
+        ? `<div class="mapa-aviso"><b>El mapa no está disponible en este momento</b><span>Vuelve a intentarlo más tarde.</span></div>`
+        : e.message === 'SIN_LLAVE'
+          ? `<div class="mapa-aviso"><b>Falta la llave de Google Maps</b><span>Agrégala en Ajustes → APIs.</span></div>`
+          : `<div class="mapa-aviso">⚠ ${esc(e.message)}</div>`;
       return false;
     }
     this.mapa = new google.maps.Map(this.cont, {
