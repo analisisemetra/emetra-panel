@@ -1,7 +1,8 @@
 // ─── Credibilidad: calculada de comentarios, denuncias y noticias; sentimiento mensual (manual) ───
 // La credibilidad se arma con 4 partes; si hay menos de 2 con datos se muestra «pocos datos».
 // El sentimiento mensual de EMETRA, Héctor Flores, Policía MT y Amílcar Montejo se registra a mano
-// y se muestra solo (sin un valor medido al lado).
+// y se muestra solo (sin un valor medido al lado). Solo lo ven los administradores: quien solo consulta
+// no ve el registro manual ni textos de configuración.
 import { api } from '../api.js';
 import { esc, num, fecha, tarjeta, animarNumeros, animarBarras, escalonar, vacio, aviso, ventana, confirmar, chipPostura, delta, COLOR } from '../ui.js';
 import { barras } from '../graficas.js';
@@ -23,13 +24,13 @@ export async function montar(cont, ctx) {
   const conSM = ents.filter(e => sm.some(r => r.entidad_id === e.id));
   cont.innerHTML = `
   <div class="guia">La <b>credibilidad</b> se calcula sola con los comentarios, las denuncias y las noticias del periodo, en cuatro partes. Cuando hay menos de dos partes con datos suficientes se indica «pocos datos».
-    El <b>sentimiento mensual</b> lo registra el equipo a mano.</div>
+    ${ctx.esAdmin ? 'El <b>sentimiento mensual</b> lo registra el equipo a mano.' : ''}</div>
   <div class="rejilla">
     ${tarjeta({ clase: 'c12', titulo: 'Credibilidad', nota: 'De 0 a 100 · calculada en el periodo elegido',
       ayuda: PARTES.map(([, t, a]) => `<b>${t}</b>: ${a}`).join('<br>') + '<br>El puntaje es el promedio de las partes que tienen datos.',
-      cuerpo: cred.length ? `<div class="rejilla interna">${cred.map(credHTML).join('')}</div>` : vacio('No hay personajes configurados (se agregan en Ajustes → Personajes).') })}
-    ${ficha ? fichaHTML(ficha) : ''}
-    ${tarjeta({ clase: 'c12', titulo: 'Sentimiento mensual', nota: 'Registro manual del equipo',
+      cuerpo: cred.length ? `<div class="rejilla interna">${cred.map(credHTML).join('')}</div>` : vacio(ctx.esAdmin ? 'No hay personajes configurados (se agregan en Ajustes → Personajes).' : 'Todavía no hay personajes para medir.') })}
+    ${ficha ? fichaHTML(ficha, ctx) : ''}
+    ${!ctx.esAdmin ? '' : tarjeta({ clase: 'c12', titulo: 'Sentimiento mensual', nota: 'Registro manual del equipo',
       acciones: ctx.esAdmin ? '<button class="btn chico primario" id="btnSM">Registrar mes</button>' : '',
       ayuda: 'Porcentajes de opinión positiva, neutra y negativa que el equipo registra cada mes para cada personaje. No se calcula: es el dato oficial que ustedes cargan.',
       cuerpo: conSM.length ? `<div class="filtros" id="selEnt" style="margin-bottom:12px">${conSM.map((e, i) => `<button class="f ${i === 0 ? 'activo' : ''}" data-e="${e.id}">${esc(e.nombre)}</button>`).join('')}</div>
@@ -55,7 +56,7 @@ export async function montar(cont, ctx) {
       try { await api(`/api/sentimiento-mensual/${b.dataset.borrarSm}`, { metodo: 'DELETE' }); aviso('Registro borrado.'); ctx.recargar(); } catch (e) { aviso(e.message, 'error'); }
     });
   };
-  if (conSM.length) {
+  if (ctx.esAdmin && conSM.length) {
     cont.querySelectorAll('#selEnt .f').forEach(b => b.onclick = () => pintarSM(+b.dataset.e));
     pintarSM(conSM[0].id);
   }
@@ -77,12 +78,12 @@ function credHTML(c) {
   </div>`;
 }
 
-function fichaHTML(f) {
+function fichaHTML(f, ctx) {
   const c = f.credibilidad, s = f.sentimiento;
   return tarjeta({ clase: 'c12 acento', titulo: esc(f.nombre), nota: 'Gerente General · visible solo para usuarios autorizados', cuerpo: `
     <div class="kpis">
       <div class="kpi"><span class="etq">Credibilidad</span><span class="valor">${c?.puntaje != null ? `<span data-num="${c.puntaje}">0</span><small>/100</small>` : '<span style="font-size:18px">Pocos datos</span>'}</span><span class="pie">calculada</span></div>
-      <div class="kpi"><span class="etq">Sentimiento ${s ? `${MESES[s.mes - 1]} ${s.anio}` : ''}</span>${s ? `<span class="valor t-pos">${s.positivo}<small>%</small></span><span class="pie">${s.negativo}% negativo · ${s.neutro}% neutro (registro manual)</span>` : '<span class="valor">—</span><span class="pie">sin registro manual</span>'}</div>
+      ${ctx.esAdmin ? `<div class="kpi"><span class="etq">Sentimiento ${s ? `${MESES[s.mes - 1]} ${s.anio}` : ''}</span>${s ? `<span class="valor t-pos">${s.positivo}<small>%</small></span><span class="pie">${s.negativo}% negativo · ${s.neutro}% neutro (registro manual)</span>` : '<span class="valor">—</span><span class="pie">sin registro manual</span>'}</div>` : ''}
       <div class="kpi"><span class="etq">Lo mencionan en comentarios</span><span class="valor"><span data-num="${f.mencionesComentarios}">0</span></span><span class="pie">en el periodo</span></div>
       <div style="flex:1;min-width:260px"><div class="nota mb">Últimas notas en medios</div>${f.ultimasMedios.length ? f.ultimasMedios.map(m => `<div style="font-size:13px;margin-bottom:6px">${chipPostura(m.sentimiento_medio)} <a href="${esc(m.enlace)}" target="_blank" rel="noopener">${esc(m.titulo)}</a> <span class="nota">· ${esc(m.medio || '')} · ${fecha(m.publicado)}</span></div>`).join('') : '<div class="nota">Sin notas recientes.</div>'}</div>
     </div>` });

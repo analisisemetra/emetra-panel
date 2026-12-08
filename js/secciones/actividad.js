@@ -39,14 +39,14 @@ export async function montar(cont, ctx) {
     f.agrupar = d.agrupar;
     cont.querySelectorAll('#fAgrupar .f').forEach(b => b.classList.toggle('activo', b.dataset.a === d.agrupar));
     cont.querySelectorAll('#fRed .f').forEach(b => b.classList.toggle('activo', b.dataset.r === f.red));
-    pintar(cuerpo, d, f);
+    pintar(cuerpo, d, f, ctx);
   };
   cont.querySelectorAll('#fAgrupar .f').forEach(b => b.onclick = () => { f.agrupar = b.dataset.a; cargar(); });
   cont.querySelectorAll('#fRed .f').forEach(b => b.onclick = () => { f.red = b.dataset.r; cargar(); });
   await cargar();
 }
 
-function pintar(el, d, f) {
+function pintar(el, d, f, ctx) {
   const t = d.totales, ag = d.agrupar, por = NOM_AGRUPAR[ag];
   const hayCom = t.comentarios > 0, hayPub = t.publicaciones > 0;
   const mejorHora = d.horaDelDia.reduce((a, x) => x.comentarios > a.comentarios ? x : a, d.horaDelDia[0]);
@@ -75,7 +75,7 @@ function pintar(el, d, f) {
       cuerpo: hayCom ? '<div class="grafica"><canvas id="gDia"></canvas></div>' : vacio() })}
 
     ${tarjeta({ clase: 'c6', titulo: 'Reacciones según la hora de publicación', nota: horaReac ? `Las publicaciones de las <b>${horaReac.hora}:00</b> reciben más reacciones en promedio (${num(horaReac.reaccionesPromedio)})` : 'Promedio de reacciones por publicación',
-      cuerpo: d.horaDelDia.some(x => x.publicaciones) ? '<div class="grafica"><canvas id="gHoraReac"></canvas></div>' : vacio('Se necesitan publicaciones con hora exacta (llegan al conectar Meta).') })}
+      cuerpo: d.horaDelDia.some(x => x.publicaciones) ? '<div class="grafica"><canvas id="gHoraReac"></canvas></div>' : vacio(ctx.esAdmin ? 'Se necesitan publicaciones con hora exacta (llegan al conectar Meta).' : 'Todavía no hay publicaciones con hora exacta en este periodo.') })}
     ${tarjeta({ clase: 'c6', titulo: 'Por red', cuerpo: d.porRed.length ? `<div class="tabla-caja"><table class="tabla"><thead><tr><th>Red</th><th class="n">Coment.</th><th class="n">Public.</th><th class="n">Reacc.</th><th style="text-align:right" title="Reacciones por publicación">Prom.</th><th class="n">Compart.</th></tr></thead><tbody>
       ${d.porRed.map(r => `<tr><td class="nowrap"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${COLOR_RED[r.red] || COLOR.neutro};margin-right:8px"></span><b>${esc(r.red)}</b></td>
         <td class="n">${num(r.comentarios)}</td><td class="n">${num(r.publicaciones)}</td><td class="n fuerte">${num(r.reacciones)}</td>

@@ -28,7 +28,7 @@ export async function montar(cont, ctx) {
       <div class="apilada" style="height:10px"><span style="width:${r.pctPositivo}%;background:${COLOR.positivo}"></span><span style="width:${r.pctNeutro}%;background:${COLOR.neutro}"></span><span style="width:${r.pctNegativo}%;background:${COLOR.negativo}"></span></div>
       <div class="nota sep">${r.pctPositivo}% positivo · ${r.pctNeutro}% neutro · ${r.pctNegativo}% negativo</div></div>`).join('') : vacio() })}
     ${tarjeta({ clase: 'c12', titulo: 'Mejor hora para publicar', nota: mejor ? `Las publicaciones de las <b>${mejor.hora}:00</b> tienen más interacción promedio (${num(mejor.interaccion_promedio)} entre reacciones, comentarios y compartidos)` : 'Interacción promedio según la hora de publicación (hora de Guatemala)',
-      cuerpo: d.mejorHora.disponible ? '<div class="grafica"><canvas id="gHora"></canvas></div>' : vacio('Se necesita la hora exacta de las publicaciones; llega al conectar Facebook e Instagram.') })}
+      cuerpo: d.mejorHora.disponible ? '<div class="grafica"><canvas id="gHora"></canvas></div>' : vacio(ctx.esAdmin ? 'Se necesita la hora exacta de las publicaciones; llega al conectar Facebook e Instagram.' : 'Todavía no hay datos suficientes en este periodo.') })}
   </div>`;
   escalonar(cont.querySelector('.rejilla'));
   animarBarras(cont); animarNumeros(cont);

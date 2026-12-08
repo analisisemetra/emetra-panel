@@ -17,14 +17,14 @@ export async function montar(cont, ctx) {
   const redesVistas = [...new Set(d.semanas.map(s => s.red))];
 
   cont.innerHTML = `
-  <div class="guia">Aquí se ve <b>cuánto crecen las cuentas de la institución</b> y <b>cuánta gente ve lo que publicamos</b>. Facebook, Instagram y Threads se actualizan solos cada hora; TikTok y X se anotan a mano.
+  <div class="guia">Aquí se ve <b>cuánto crecen las cuentas de la institución</b> y <b>cuánta gente ve lo que publicamos</b>. Facebook, Instagram y Threads se actualizan solos cada hora${ctx.esAdmin ? '; TikTok y X se anotan a mano' : ''}.
     Las visualizaciones de cada publicación se vuelven a pedir durante 28 días, porque siguen subiendo después de publicar.</div>
-  ${d.faltas.length ? `<div class="guia aviso-ambar">${d.faltas.map(esc).join(' ')}${ctx.esAdmin ? ' Se arregla en <a href="#ajustes?v=meta">Ajustes → Facebook e Instagram</a>.' : ''}</div>` : ''}
+  ${d.faltas.length && ctx.esAdmin ? `<div class="guia aviso-ambar">${d.faltas.map(esc).join(' ')}${ctx.esAdmin ? ' Se arregla en <a href="#ajustes?v=meta">Ajustes → Facebook e Instagram</a>.' : ''}</div>` : ''}
   <div class="rejilla">
     ${tarjeta({ clase: 'c12', titulo: 'Seguidores', nota: `Crecimiento ${esc(ctx.periodo || 'en el periodo')}`,
       acciones: ctx.esAdmin ? '<button class="btn chico primario" id="btnAnotar">Anotar TikTok o X</button>' : '',
-      ayuda: 'El total de seguidores de cada cuenta, una foto por día. «En el periodo» compara el último dato con el del inicio del periodo elegido. Instagram además da cuántos se ganaron y cuántos se perdieron cada día. La historia empieza el día en que se conectó cada red: Meta no da los días anteriores.',
-      cuerpo: d.cuentas.length ? `<div class="rejilla interna">${d.cuentas.map(cuentaHTML).join('')}</div>` : vacio('Todavía no hay datos de seguidores. Llegan solos al conectar Facebook, Instagram o Threads (o se anotan a mano los de TikTok y X).') })}
+      ayuda: 'El total de seguidores de cada cuenta, una foto por día. «En el periodo» compara el último dato con el del inicio del periodo elegido. Instagram además da cuántos se ganaron y cuántos se perdieron cada día. La historia empieza el día en que se conectó cada red' + (ctx.esAdmin ? ': Meta no da los días anteriores.' : '.') + '',
+      cuerpo: d.cuentas.length ? `<div class="rejilla interna">${d.cuentas.map(c => cuentaHTML(c, ctx)).join('')}</div>` : vacio(ctx.esAdmin ? 'Todavía no hay datos de seguidores. Llegan solos al conectar Facebook, Instagram o Threads (o se anotan a mano los de TikTok y X).' : 'Todavía no hay datos de seguidores.') })}
     ${d.cuentas.some(c => c.serie.length > 1) ? tarjeta({ clase: 'c12', titulo: 'Curva de seguidores', nota: 'Elige una cuenta',
       cuerpo: `${pestanas(d.cuentas.filter(c => c.serie.length > 1).map((c, i) => [String(i), esc(c.nombre)]), '0', 'pCuenta')}${grafica('gSeg')}<div id="tablaSeg"></div>` }) : ''}
 
@@ -39,7 +39,7 @@ export async function montar(cont, ctx) {
       <div class="sep-grande tabla-caja"><table class="tabla"><thead><tr><th>Red</th><th class="n">Publicaciones</th><th class="n">Visualizaciones</th><th class="n">Promedio</th><th class="n">Personas</th><th class="n">Interacción</th></tr></thead><tbody>
         ${d.redes.map(r => `<tr><td><span class="punto" style="background:${colorRed(r.red)}"></span>${esc(r.red)}</td><td class="n">${num(r.publicaciones)}${r.conVistas < r.publicaciones ? ` <span class="nota">(${num(r.conVistas)} medidas)</span>` : ''}</td>
           <td class="n fuerte">${num(r.vistas)}</td><td class="n">${num(r.promedio)}</td><td class="n">${r.alcance ? num(r.alcance) : '<span class="nota">—</span>'}</td><td class="n">${r.tasa == null ? '—' : num(r.tasa, 1)}</td></tr>`).join('')}
-      </tbody></table></div>` : vacio('Todavía no hay visualizaciones medidas en este periodo. Llegan al conectar Facebook, Instagram y Threads.') })}
+      </tbody></table></div>` : vacio(ctx.esAdmin ? 'Todavía no hay visualizaciones medidas en este periodo. Llegan al conectar Facebook, Instagram y Threads.' : 'Todavía no hay visualizaciones medidas en este periodo.') })}
     ${semanas.length > 1 ? tarjeta({ clase: 'c12', titulo: 'Visualizaciones por semana', nota: 'Según la semana en que se publicó', cuerpo: grafica('gSem') }) : ''}
     ${tarjeta({ clase: 'c12', titulo: 'Las publicaciones más vistas', nota: 'Toca una para ver su ficha y lo que dice la gente', cuerpo: masVistasHTML(d.masVistas) })}
   </div>`;
@@ -74,10 +74,10 @@ export async function montar(cont, ctx) {
   const ba = cont.querySelector('#btnAnotar'); if (ba) ba.onclick = () => anotar(d.redesManuales, ctx);
 }
 
-function cuentaHTML(c) {
+function cuentaHTML(c, ctx) {
   const col = colorRed(c.red);
   return `<div class="c3 tarjeta plana pila junta">
-    <div class="linea entre"><b><span class="punto" style="background:${col}"></span>${esc(c.nombre)}</b>${c.manual ? '<span class="chip">a mano</span>' : ''}</div>
+    <div class="linea entre"><b><span class="punto" style="background:${col}"></span>${esc(c.nombre)}</b>${c.manual && ctx.esAdmin ? '<span class="chip">a mano</span>' : ''}</div>
     ${kpi({ valor: c.actual, tam: 'chico', pie: `al ${fecha(c.al + 'T12:00:00')}` })}
     <div class="linea">${c.cambio == null ? '<span class="nota">Falta un dato anterior para medir el cambio</span>'
       : `${delta(c.cambio)}<span class="nota">${c.pctCambio != null ? `${c.pctCambio > 0 ? '+' : ''}${num(c.pctCambio, 1)}% ` : ''}desde el ${fecha(c.desde + 'T12:00:00')}</span>`}</div>

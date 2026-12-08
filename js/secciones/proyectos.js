@@ -9,7 +9,7 @@ export async function montar(cont, ctx) {
   const lista = await api('/api/proyectos', { params: { dias: ctx.dias } });
   const conDatos = lista.filter(p => p.medido.comentarios > 0);
   cont.innerHTML = `
-  <div class="guia">Para cada proyecto se buscan sus <b>palabras clave</b> en los comentarios (como palabras completas y sin importar acentos).
+  <div class="guia">Cada comentario cuenta para un proyecto si lo nombra o si se escribió en una publicación que habla de ese proyecto (se buscan sus <b>palabras clave</b>, sin importar acentos).
     La <b>aceptación medida</b> es el porcentaje de opiniones a favor entre las que están a favor o en contra.
     Con menos de 5 opiniones se indica «pocos datos».</div>
   <div class="rejilla">

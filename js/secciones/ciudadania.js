@@ -25,17 +25,17 @@ export async function montar(cont, ctx) {
   <div class="rejilla">
     ${tarjeta({ clase: 'c12', id: 'tAhora', titulo: 'Dolores ahora', nota: 'Las últimas horas contra lo normal a esa misma hora · se actualiza sola cada 5 minutos',
       acciones: pestanas([['3', '3 horas'], ['6', '6 horas'], ['24', '24 horas']], '6', 'pAhora'),
-      ayuda: 'Cuenta las quejas de las últimas horas por tipo y las compara con lo normal: el promedio de esa misma franja horaria en los 14 días anteriores. <b>Más de lo normal</b>: al menos 5 quejas y 3 veces lo normal. <b>Subiendo</b>: al menos 3 y una vez y media lo normal. <b>Nuevo</b>: casi no aparecía antes. Facebook e Instagram llegan cada 15 minutos; TikTok y X solo cuando se sube su Excel. No depende del periodo elegido arriba.',
+      ayuda: 'Cuenta las quejas de las últimas horas por tipo y las compara con lo normal: el promedio de esa misma franja horaria en los 14 días anteriores. <b>Más de lo normal</b>: al menos 5 quejas y 3 veces lo normal. <b>Subiendo</b>: al menos 3 y una vez y media lo normal. <b>Nuevo</b>: casi no aparecía antes. ' + (ctx.esAdmin ? 'Facebook e Instagram llegan cada 15 minutos; TikTok y X solo cuando se sube su Excel. ' : '') + 'No depende del periodo elegido arriba.',
       cuerpo: '<div id="ahora"><div class="esqueleto corto"></div><div class="esqueleto"></div></div>' })}
     ${tarjeta({ clase: 'c12', titulo: '¿A quién va dirigido?', nota: 'Sentimiento por separado de EMETRA, la PMT y Héctor Flores · toca una fila para ver los comentarios',
-      ayuda: 'La IA lee cada comentario junto con su publicación y decide a quién va dirigido. Así lo que es de la PNC, del gobierno central (por ejemplo, el paso a desnivel de la Roosevelt), de la Municipalidad o de otros conductores no se le carga a EMETRA ni a la PMT. Solo cuenta los comentarios con el análisis nuevo; se completa al volver a analizar los anteriores (Datos).',
-      cuerpo: `<div id="dirigidos">${dirigidosHTML(c.porDirigido)}</div>` })}
+      ayuda: 'La IA lee cada comentario junto con su publicación y decide a quién va dirigido. Así lo que es de la PNC, del gobierno central (por ejemplo, el paso a desnivel de la Roosevelt), de la Municipalidad o de otros conductores no se le carga a EMETRA ni a la PMT.' + (ctx.esAdmin ? ' Solo cuenta los comentarios con el análisis nuevo; se completa al volver a analizar los anteriores (Datos).' : ''),
+      cuerpo: `<div id="dirigidos">${dirigidosHTML(c.porDirigido, ctx)}</div>` })}
     ${tarjeta({ clase: 'c6', titulo: '¿Molestos con EMETRA o con el problema?', nota: 'Entre los comentarios negativos',
       ayuda: 'No toda queja es contra EMETRA. La IA separa a quien culpa a la institución ("la PMT no hace nada") de quien se queja del problema en sí ("qué tráfico hoy"). El sarcasmo ("gracias EMETRA por el tráfico") se cuenta como queja aunque suene a elogio.',
-      cuerpo: molestiaHTML(c.molestia) })}
+      cuerpo: molestiaHTML(c.molestia, ctx) })}
     ${tarjeta({ clase: 'c6', titulo: 'Quién nos defiende', nota: 'Comentarios que salen en defensa de EMETRA o la PMT',
       ayuda: 'Personas que en las conversaciones defienden a EMETRA o a los agentes (por ejemplo, responden a una queja diciendo que el agente hacía su trabajo). Sirve para saber si hay apoyo espontáneo.',
-      cuerpo: defensoresHTML(c.defensores) })}
+      cuerpo: defensoresHTML(c.defensores, ctx) })}
     ${tarjeta({ clase: 'c6', titulo: '¿A quién culpan?', nota: 'Solo comentarios negativos · toca para ver los comentarios', cuerpo: `<div id="culpables">${listaBarras(c.culpables.map(x => ({ nom: x.senalado, n: x.n })), { color: COLOR.negativo, alClic: true })}</div>` })}
     ${tarjeta({ clase: 'c3', titulo: 'Nivel de enojo', nota: 'Intensidad promedio de lo negativo (1 a 5)', cuerpo: c.enojo.negativos ? `
       <div class="kpi"><span class="valor" style="color:${c.enojo.promedio >= 3.5 ? COLOR.negativo : c.enojo.promedio >= 2.8 ? COLOR.ambar : COLOR.positivo}"><span data-num="${c.enojo.promedio}" data-dec="1">0</span><small>/5</small></span>
@@ -142,9 +142,9 @@ function narrativasHTML(n) {
 }
 
 // Una fila por destinatario: cuántos comentarios y su reparto positivo / neutro / negativo
-function dirigidosHTML(lista) {
+function dirigidosHTML(lista, ctx) {
   const conDatos = (lista || []).filter(d => d.total > 0);
-  if (!conDatos.length) return vacio('Todavía no hay comentarios con el análisis nuevo. Aparecen cuando se analicen (o se vuelvan a analizar) con la versión nueva.');
+  if (!conDatos.length) return vacio(ctx.esAdmin ? 'Todavía no hay comentarios con el análisis nuevo. Aparecen cuando se analicen (o se vuelvan a analizar) con la versión nueva.' : 'Todavía no hay datos suficientes en este periodo.');
   return conDatos.map(d => {
     const neu = Math.max(0, 100 - (d.pctPositivo || 0) - (d.pctNegativo || 0));
     return `<div class="dirigido-fila" data-dirigido="${esc(d.clave)}" data-nombre="${esc(d.nombre)}" role="button" tabindex="0">
@@ -165,8 +165,8 @@ export async function verComentarios(titulo, filtros) {
   } catch (e) { v.cuerpo.innerHTML = `<div class="vacio">⚠ ${esc(e.message)}</div>`; }
 }
 
-function molestiaHTML(m) {
-  if (!m || m.analizados < 5) return vacio('Todavía hay pocos comentarios negativos con este análisis. Se completa al reanalizar (en Datos).');
+function molestiaHTML(m, ctx) {
+  if (!m || m.analizados < 5) return vacio(ctx.esAdmin ? 'Todavía hay pocos comentarios negativos con este análisis. Se completa al reanalizar (en Datos).' : 'Todavía hay pocos comentarios negativos para mostrar esto.');
   const otros = Math.max(0, 100 - m.pctContra - m.pctProblema);
   return `<div class="kpis mb">
       <div class="kpi"><span class="etq">Contra EMETRA</span><span class="valor t-neg"><span data-num="${m.pctContra}">0</span><small>%</small></span><span class="pie">${num(m.contraEmetra)} comentarios</span></div>
@@ -175,8 +175,8 @@ function molestiaHTML(m) {
     <div class="nota sep">${num(m.analizados)} quejas analizadas${m.sarcasmo ? ` · ${num(m.sarcasmo)} con sarcasmo` : ''}</div>`;
 }
 
-function defensoresHTML(d) {
-  if (!d || !d.comentarios) return vacio('Nadie salió en defensa de EMETRA en este periodo (o falta reanalizar los comentarios).');
+function defensoresHTML(d, ctx) {
+  if (!d || !d.comentarios) return vacio(ctx.esAdmin ? 'Nadie salió en defensa de EMETRA en este periodo (o falta reanalizar los comentarios).' : 'Nadie salió en defensa de EMETRA en este periodo.');
   return `<div class="kpi" style="margin-bottom:12px"><span class="valor" data-num="${d.comentarios}">0</span><span class="pie">comentarios de ${num(d.cuentas.length)}${d.cuentas.length >= 10 ? ' o más' : ''} cuentas</span></div>
     ${d.cuentas.length ? `<div class="nota mb">Los que más defienden: ${d.cuentas.slice(0, 5).map(x => `<span class="chip" style="margin:2px">${esc(x.autor || 'Sin nombre')} · ${num(x.n)}</span>`).join('')}</div>` : ''}
     <div class="lista-com desplazable bajo">${d.ejemplos.slice(0, 4).map(x => comentarioHTML(x)).join('')}</div>`;

@@ -52,7 +52,7 @@ async function vistaMapa(el, ctx) {
     ${tarjeta({ clase: 'c6', titulo: 'Colonias con más quejas', nota: 'Toca una colonia para abrir su ficha', cuerpo: '<div id="listaColonias"></div>' })}
     ${tarjeta({ clase: 'c6', titulo: 'Fuera de la capital', nota: 'Se cuentan aparte y no van al mapa', cuerpo: '<div id="listaFuera"></div>' })}
   </div>`;
-  const mapa = new Mapa(el.querySelector('#mapa'));
+  const mapa = new Mapa(el.querySelector('#mapa'), { esAdmin: ctx.esAdmin });
   const listo = await mapa.iniciar();
 
   const cargar = async () => {
@@ -315,7 +315,7 @@ async function fichaChapa(numero, ctx) {
       </div>`;
     animarBarras(v.cuerpo);
     const mc = v.cuerpo.querySelector('#mapaChapa');
-    if (mc) { const m = new Mapa(mc); if (await m.iniciar()) m.dibujar(d.publicaciones.filter(p => p.lat).map(p => ({ nivel: 'post', lat: p.lat, lng: p.lng, total: 1, color: COLOR.info, titulo: p.lugar_texto || p.zona || 'Publicación', detalle: esc(fecha(p.fecha)) }))); }
+    if (mc) { const m = new Mapa(mc, { esAdmin: ctx.esAdmin }); if (await m.iniciar()) m.dibujar(d.publicaciones.filter(p => p.lat).map(p => ({ nivel: 'post', lat: p.lat, lng: p.lng, total: 1, color: COLOR.info, titulo: p.lugar_texto || p.zona || 'Publicación', detalle: esc(fecha(p.fecha)) }))); }
   } catch (e) { v.cuerpo.innerHTML = `<div class="vacio">⚠ ${esc(e.message)}</div>`; }
 }
 

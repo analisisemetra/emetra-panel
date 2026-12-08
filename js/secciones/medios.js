@@ -120,7 +120,7 @@ async function vistaTitulares(el, ctx, agrupar = 'semana') {
   <div class="rejilla">
     ${tarjeta({ clase: 'c12', titulo: top ? `${este} domina: ${esc(top.categoria)}` : '¿Qué domina los titulares?',
       nota: top ? `${top.pct}% de ${num(d.totalActual)} notas${top.cambio != null ? ` · ${top.cambio >= 0 ? '+' : ''}${top.cambio} pts contra ${agrupar === 'semana' ? 'la semana' : `el ${nombre}`} anterior` : ''}` : 'Sin notas clasificadas todavía',
-      ayuda: 'Cada nota se clasifica en una categoría (se editan en Ajustes → Noticias). La gráfica muestra cuántas notas hubo de cada categoría por periodo; la tabla compara el periodo actual con el anterior. Esta pestaña no usa el periodo de arriba: muestra las últimas 12 semanas, 12 meses o 5 años.',
+      ayuda: 'Cada nota se clasifica en una categoría' + (ctx.esAdmin ? ' (se editan en Ajustes → Noticias)' : '') + '. La gráfica muestra cuántas notas hubo de cada categoría por periodo; la tabla compara el periodo actual con el anterior. Esta pestaña no usa el periodo de arriba: muestra las últimas 12 semanas, 12 meses o 5 años.',
       cuerpo: d.serie.length ? `<div class="grafica alta"><canvas id="gDominio"></canvas></div>` : vacio('Todavía no hay notas clasificadas por categoría.') })}
     ${tarjeta({ clase: 'c7', titulo: `Categorías · ${este.toLowerCase()}`, nota: 'Cuánto ocupa cada una, postura hacia EMETRA y tipo de noticia',
       cuerpo: d.resumen.length ? `<div class="tabla-caja"><table class="tabla"><thead><tr><th>Categoría</th><th class="n">Notas</th><th class="n">% titulares</th><th class="n">Cambio</th><th class="n">En contra</th><th class="n">Malas</th></tr></thead><tbody>
